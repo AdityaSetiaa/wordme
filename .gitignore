@@ -51,3 +51,6 @@ research/.venv/
 .pytest_cache/
 
 research/data/
+
+# Local Markdown documentation
+*.[mM][dD]
