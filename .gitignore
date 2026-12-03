@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Vocabulary generator
+.cache/vocabulary-sources/
+.venv-vocab/
+__pycache__/
+
+!.env.example
+
+research/.venv/
+.pytest_cache/
+
+research/data/

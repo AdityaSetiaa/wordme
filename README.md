@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Wordme
 
-## Getting Started
+Wordme discovers English vocabulary and shows dictionary definitions, examples and pronunciation when the sources provide them. See [BUILD.md](BUILD.md) for the product specification and [BUILD_PROGRESS.md](BUILD_PROGRESS.md) for verified phase status.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Use Bun 1.3.14, Node.js 20.20.2 or a compatible runtime, and MongoDB. Copy `.env.example` to `.env.local` for a fresh local setup and configure a dedicated Wordme database.
+
+```sh
+bun install --frozen-lockfile
+bun run dev --hostname 127.0.0.1
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [Wordme](http://localhost:3000). In Discover, choose Random or a category, optionally select a difficulty and style, then select **New word**. Discovered words appear in Library. Collection, bookmarks, learned status and discovery preferences persist in MongoDB. Theme is a browser preference. Set up [owner sign-in](#owner-sign-in) before saving vocabulary. For development on loopback, you can set `WORDME_LOCAL_OWNER=true`. Production requires owner sign-in and HTTPS.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The app uses its own server-side copy of the Mathme lexicon. Definition lookup tries Free Dictionary API, English Wiktionary, bundled Open English WordNet and Datamuse in order. A checked-in snapshot of Datamuse category memberships covers temporary pool failures. Optional `DATAMUSE_API_KEY` is server-side. Standard discovery requires the Wordme database and works independently of AI and research services.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Owner sign-in
 
-## Learn More
+Run `bun run owner:password` in a terminal and enter a password of at least 8 characters at the hidden prompts. Copy the generated `WORDME_OWNER_PASSWORD_HASH` line into `.env.local` and keep an independent `AUTH_SECRET` of at least 32 characters. Remove the legacy `WORDME_OWNER_PASSWORD` value when switching to a hash. Restart Wordme and sign in with the password you entered. Generate a new hash to rotate the password and invalidate previous sessions.
 
-To learn more about Next.js, take a look at the following resources:
+## Selected-source research
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+[Set up the private FastAPI service](research/README.md) to use prompt-based discovery. Standard discovery continues to work when the service is offline.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Google Sheets export
 
-## Deploy on Vercel
+[Configure an optional Apps Script deployment](docs/google-sheets.md) for explicit library and research exports. See the [environment configuration audit](docs/environment-audit.md) for provider flags, variable aliases and manual dataset imports.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Practice
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Collect words through Discover or save research results. In Practice, recall a word with flashcards or use definition, sentence and synonym exercises when your collection has suitable material. Flashcards use FSRS and save each recall rating. Progress shows quiz accuracy separately from recall ratings. Today shows the due count and daily discovery goal. Practice works with MongoDB and the bundled lexical records.
+
+## Offline reading and deployment
+
+In Library, enable **Make library available offline** to keep a browser-local, read-only copy. Offline reloads and saved word links use the production service worker. See [production setup, offline limits and backup recovery](docs/production.md).
+
+## Checks
+
+```sh
+bun test
+bun run lint
+bun run build
+bun run typecheck
+python3 -m unittest scripts/test_build_vocabulary_dataset.py
+```
+
+To also run the repository tests, set `WORDME_TEST_MONGO_URI` to a disposable MongoDB server bound to 127.0.0.1. The suite creates its own uniquely named database.
+
+For dataset credits and rebuild instructions, see [DATA_SOURCES.md](DATA_SOURCES.md).
