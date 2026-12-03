@@ -298,8 +298,10 @@ async def search(request: ResearchRequest) -> ResearchResponse:
             skipped["no-verified-definition"] += 1
             return None
 
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max_seconds
         try:
-            async with asyncio.timeout(max_seconds):
+            async with asyncio.timeout_at(deadline) as lookup_budget:
                 proposals = await ai.plan(request.prompt)
                 candidates = proposals + list(anchors)
                 if "wiktionary" in sources:
@@ -324,14 +326,21 @@ async def search(request: ResearchRequest) -> ResearchResponse:
                     validated.extend(word for word in pair if word)
                     if len(validated) >= request.count:
                         break
-                if validated:
+                    if (validated and lookup_budget.when() == deadline and ai.remaining
+                            and ai.status in ("ready", "used", "partial")):
+                        lookup_budget.reschedule(deadline - min(7, max_seconds / 3))
+        except TimeoutError:
+            skipped["deadline"] += 1
+
+        if validated and loop.time() < deadline:
+            try:
+                async with asyncio.timeout_at(deadline):
                     enrichments = await ai.enrich(validated[:request.count])
                     for word in validated:
                         word.enrichment = enrichments.get(word.id)
-        except TimeoutError:
-            skipped["deadline"] += 1
-            if ai.status not in ("unavailable", "quota", "misconfigured"):
-                ai.status = "partial"
+            except TimeoutError:
+                if ai.status not in ("unavailable", "quota", "misconfigured"):
+                    ai.status = "partial"
 
     if len(validated) < request.count and not skipped and not errors:
         skipped["too-few-candidates"] += request.count - len(validated)
